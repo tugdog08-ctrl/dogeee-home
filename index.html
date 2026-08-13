@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Verlet 热敏小票</title>
+  <style>
+    *{box-sizing:border-box}html,body{width:100%;height:100%;margin:0;overflow:hidden;overscroll-behavior:none;background:#f7f7f5;font-family:Inter,system-ui,sans-serif}
+    #app{position:fixed;inset:0;touch-action:none;-webkit-user-select:none;user-select:none}canvas{display:block;width:100%;height:100%;touch-action:none}
+    .hud{position:fixed;left:max(24px,env(safe-area-inset-left));top:max(22px,env(safe-area-inset-top));pointer-events:none;color:#20201e}
+    .hud h1{margin:0;font-size:14px;letter-spacing:.13em;text-transform:uppercase;font-weight:750}
+    .hud p{margin:7px 0 0;font-size:12px;color:#77756f}
+    .badge{display:inline-block;margin-top:10px;padding:5px 8px;border:1px solid #deddd8;border-radius:999px;background:#ffffffb8;font:10px ui-monospace,monospace;color:#74716a;backdrop-filter:blur(8px)}
+    .hint{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);padding:8px 12px;border-radius:99px;background:#fff;box-shadow:0 8px 30px #00000010;color:#85827c;font-size:11px;pointer-events:none;transition:opacity .4s}
+    @media(max-width:700px){.hud{left:max(14px,env(safe-area-inset-left));top:max(14px,env(safe-area-inset-top))}.hud h1{font-size:11px}.hud p{font-size:10px;margin-top:4px}.badge{font-size:8px;margin-top:6px}.hint{bottom:max(12px,env(safe-area-inset-bottom));white-space:nowrap;font-size:10px}}
+  </style>
+</head>
+<body>
+  <div id="app"></div>
+  <div class="hud"><h1>Soft Receipt / #0042</h1><p>一张认真报销胡说八道的小票</p><span class="badge">VERLET · FULL TOP EDGE PINNED</span></div>
+  <div class="hint" id="hint">按住小票任意位置拖拽、弯折与甩动</div>
+  <script type="module">
+  import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js';
+  (()=>{
+    'use strict';
+    const app=document.querySelector('#app'), hint=document.querySelector('#hint');
+    const MOBILE=matchMedia('(pointer:coarse)').matches||innerWidth<700;
+    if(MOBILE)hint.textContent='单指按住小票拖拽、弯折与甩动';
+    const scene=new THREE.Scene(); scene.background=new THREE.Color(0xf7f7f5);
+    const camera=new THREE.PerspectiveCamera(34,innerWidth/innerHeight,.1,50);
+    function fitCamera(){camera.aspect=innerWidth/innerHeight;camera.position.set(0,-.1,MOBILE?13.8:12.6);camera.updateProjectionMatrix()}
+    fitCamera();
+    const renderer=new THREE.WebGLRenderer({antialias:true,alpha:false,powerPreference:'high-performance'});
+    const pixelRatio=()=>Math.min(devicePixelRatio,MOBILE?1.5:2);
+    renderer.setPixelRatio(pixelRatio()); renderer.setSize(innerWidth,innerHeight);
+    renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+    renderer.outputColorSpace=THREE.SRGBColorSpace; renderer.toneMapping=THREE.ACESFilmicToneMapping; renderer.toneMappingExposure=1.08;
+    app.appendChild(renderer.domElement);
+
+    scene.add(new THREE.HemisphereLight(0xffffff,0xd8d4ca,2.15));
+    const key=new THREE.DirectionalLight(0xffffff,3.2); key.position.set(-3,5,7); key.castShadow=true;
+    key.shadow.mapSize.set(MOBILE?512:1024,MOBILE?512:1024); key.shadow.camera.left=-6;key.shadow.camera.right=6;key.shadow.camera.top=7;key.shadow.camera.bottom=-7; scene.add(key);
+    const fill=new THREE.PointLight(0xfff2dc,13,20);fill.position.set(4,-1,5);scene.add(fill);
+    const floor=new THREE.Mesh(new THREE.PlaneGeometry(30,24),new THREE.ShadowMaterial({color:0x8f8b82,opacity:.12}));
+    floor.position.set(0,0,-1.65);floor.receiveShadow=true;scene.add(floor);
+
+    // Canvas texture: high-resolution thermal-print receipt artwork.
+    const tc=document.createElement('canvas');tc.width=768;tc.height=1536;const x=tc.getContext('2d');
+    x.fillStyle='#f7f4ea';x.fillRect(0,0,tc.width,tc.height);x.fillStyle='#262523';x.textAlign='center';
+    x.font='700 48px ui-monospace,monospace';x.fillText('THE POLYGON PANTRY',384,92);
+    x.font='23px ui-monospace,monospace';x.fillText('100 Shader Lane · WebGL City',384,135);x.fillText('GPU: OPEN  /  FPS: HOPEFULLY 60',384,169);
+    x.fillRect(52,203,664,3);x.textAlign='left';x.font='25px ui-monospace,monospace';
+    const items=[['1x','Low-Poly Avocado','$3.14'],['8x','Unused Vertices','$0.08'],['2x','Ambient Occlusion','$9.99'],['1x','Organic Bézier Curve','$4.20'],['6x','Free-range Normals','$6.66'],['1x','Gluten-free Shader','$7.77'],['3x','Suspicious Quaternions','$8.88'],['1x','Ray-traced Potato','$12.00'],['4x','Artisanal Mipmaps','$5.12'],['∞x','Z-Fighting Insurance','$0.01']];
+    let yy=265;for(const [q,n,p] of items){x.fillText(q,52,yy);x.fillText(n,112,yy);x.textAlign='right';x.fillText(p,716,yy);x.textAlign='left';yy+=70}
+    x.fillRect(52,yy-22,664,3);x.font='700 29px ui-monospace,monospace';x.fillText('SUBTOTAL',52,yy+33);x.textAlign='right';x.fillText('$57.85',716,yy+33);x.textAlign='left';
+    x.font='24px ui-monospace,monospace';x.fillText('REALITY TAX (404%)',52,yy+83);x.textAlign='right';x.fillText('$0.00',716,yy+83);
+    x.fillStyle='#dedad0';x.fillRect(52,yy+120,664,2);x.fillStyle='#262523';x.textAlign='center';x.font='700 30px ui-monospace,monospace';x.fillText('TOTAL: ONE FRAME OF YOUR LIFE',384,yy+176);
+    x.font='21px ui-monospace,monospace';x.fillText('NO REFUNDS AFTER RASTERIZATION',384,yy+224);
+    // Barcode.
+    let bx=118;for(let i=0;i<80;i++){const w=(i*17%4+1)*2;x.fillRect(bx,yy+282,w,104);bx+=w+3;if(bx>650)break}
+    x.font='19px ui-monospace,monospace';x.fillText('0 11101 10110 3D 00042',384,yy+420);x.fillText('THANK YOU FOR SUPPORTING SMALL TRIANGLES',384,yy+486);
+    const texture=new THREE.CanvasTexture(tc);texture.colorSpace=THREE.SRGBColorSpace;texture.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
+
+    const COLS=25,ROWS=47,W=3.75,H=7.5,N=COLS*ROWS,positions=new Float32Array(N*3),prev=new Float32Array(N*3),invMass=new Float32Array(N);
+    const idx=(c,r)=>r*COLS+c,restX=W/(COLS-1),restY=H/(ROWS-1),topY=3.65;
+    for(let r=0;r<ROWS;r++)for(let c=0;c<COLS;c++){const i=idx(c,r),o=i*3;positions[o]=(c/(COLS-1)-.5)*W;positions[o+1]=topY-r*restY;positions[o+2]=.1*Math.sin(r*.29)*Math.sin(c*.37);prev[o]=positions[o];prev[o+1]=positions[o+1];prev[o+2]=positions[o+2];invMass[i]=r===0?0:1}
+    const constraints=[];const add=(a,b,d)=>constraints.push(a,b,d);
+    for(let r=0;r<ROWS;r++)for(let c=0;c<COLS;c++){
+      if(c<COLS-1)add(idx(c,r),idx(c+1,r),restX);if(r<ROWS-1)add(idx(c,r),idx(c,r+1),restY);
+      if(c<COLS-1&&r<ROWS-1){add(idx(c,r),idx(c+1,r+1),Math.hypot(restX,restY));add(idx(c+1,r),idx(c,r+1),Math.hypot(restX,restY))}
+      if(c<COLS-2)add(idx(c,r),idx(c+2,r),restX*2);if(r<ROWS-2)add(idx(c,r),idx(c,r+2),restY*2);
+    }
+    const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.BufferAttribute(positions,3));
+    const uvs=new Float32Array(N*2);for(let r=0;r<ROWS;r++)for(let c=0;c<COLS;c++){let i=idx(c,r);uvs[i*2]=c/(COLS-1);uvs[i*2+1]=1-r/(ROWS-1)}geo.setAttribute('uv',new THREE.BufferAttribute(uvs,2));
+    const inds=[];for(let r=0;r<ROWS-1;r++)for(let c=0;c<COLS-1;c++){let a=idx(c,r),b=idx(c+1,r),d=idx(c,r+1),e=idx(c+1,r+1);inds.push(a,d,b,b,d,e)}geo.setIndex(inds);geo.computeVertexNormals();
+    const mat=new THREE.MeshPhysicalMaterial({map:texture,color:0xfffdf5,roughness:.79,metalness:0,side:THREE.DoubleSide,sheen:1,sheenColor:new THREE.Color(0xffffff),sheenRoughness:.72,clearcoat:.04});
+    const paper=new THREE.Mesh(geo,mat);paper.castShadow=true;paper.receiveShadow=true;scene.add(paper);
+
+    const ray=new THREE.Raycaster(),mouse=new THREE.Vector2(),dragPlane=new THREE.Plane(),hitPoint=new THREE.Vector3();let grabbed=-1,dragTarget=new THREE.Vector3(),dragDepth=0,lastTime=performance.now(),frame=0;
+    function pointer(e){const q=renderer.domElement.getBoundingClientRect();mouse.x=(e.clientX-q.left)/q.width*2-1;mouse.y=-(e.clientY-q.top)/q.height*2+1;ray.setFromCamera(mouse,camera)}
+    renderer.domElement.addEventListener('pointerdown',e=>{if(e.button!==0)return;pointer(e);const h=ray.intersectObject(paper,false)[0];if(!h)return;e.preventDefault();renderer.domElement.setPointerCapture(e.pointerId);const uv=h.uv;grabbed=idx(Math.round(uv.x*(COLS-1)),Math.round((1-uv.y)*(ROWS-1)));dragTarget.copy(h.point);dragDepth=h.point.z;dragPlane.set(new THREE.Vector3(0,0,1),-dragDepth);hint.style.opacity='0';renderer.domElement.style.cursor='grabbing'});
+    renderer.domElement.addEventListener('pointermove',e=>{pointer(e);if(e.pointerType==='mouse')renderer.domElement.style.cursor=grabbed>=0?'grabbing':(ray.intersectObject(paper,false).length?'grab':'default');if(grabbed>=0&&ray.ray.intersectPlane(dragPlane,hitPoint)){e.preventDefault();dragTarget.copy(hitPoint)}},{passive:false});
+    const release=e=>{if(grabbed>=0){grabbed=-1;renderer.domElement.style.cursor='grab';try{renderer.domElement.releasePointerCapture(e.pointerId)}catch(_){}}};renderer.domElement.addEventListener('pointerup',release);renderer.domElement.addEventListener('pointercancel',release);
+
+    function pinTop(){for(let c=0;c<COLS;c++){let o=idx(c,0)*3;positions[o]=(c/(COLS-1)-.5)*W;positions[o+1]=topY;positions[o+2]=0;prev[o]=positions[o];prev[o+1]=topY;prev[o+2]=0}}
+    function satisfy(){for(let k=0;k<constraints.length;k+=3){let a=constraints[k],b=constraints[k+1],rest=constraints[k+2],ao=a*3,bo=b*3,dx=positions[bo]-positions[ao],dy=positions[bo+1]-positions[ao+1],dz=positions[bo+2]-positions[ao+2],len=Math.hypot(dx,dy,dz)||1,w1=invMass[a],w2=invMass[b],sum=w1+w2;if(!sum)continue;let s=(len-rest)/len*.72;dx*=s;dy*=s;dz*=s;positions[ao]+=dx*w1/sum;positions[ao+1]+=dy*w1/sum;positions[ao+2]+=dz*w1/sum;positions[bo]-=dx*w2/sum;positions[bo+1]-=dy*w2/sum;positions[bo+2]-=dz*w2/sum}}
+    function step(dt,t){const dt2=dt*dt,wind=.48*Math.sin(t*.0013);for(let i=COLS;i<N;i++){let o=i*3,x0=positions[o],y0=positions[o+1],z0=positions[o+2],vx=(x0-prev[o])*.987,vy=(y0-prev[o+1])*.987,vz=(z0-prev[o+2])*.985;prev[o]=x0;prev[o+1]=y0;prev[o+2]=z0;let flutter=Math.sin(i*.73+t*.004)*.05;positions[o]=x0+vx+(wind+flutter)*dt2;positions[o+1]=y0+vy-5.2*dt2;positions[o+2]=z0+vz+(Math.sin(i*.17+t*.002)*.22)*dt2}
+      if(grabbed>=0){let o=grabbed*3;positions[o]+=(dragTarget.x-positions[o])*.92;positions[o+1]+=(dragTarget.y-positions[o+1])*.92;positions[o+2]+=(dragTarget.z-positions[o+2])*.92;prev[o]=positions[o];prev[o+1]=positions[o+1];prev[o+2]=positions[o+2]}
+      for(let n=0;n<(MOBILE?4:5);n++){satisfy();pinTop();if(grabbed>=0){let o=grabbed*3;positions[o]=dragTarget.x;positions[o+1]=dragTarget.y;positions[o+2]=dragTarget.z}}
+    }
+    function animate(now){requestAnimationFrame(animate);let elapsed=Math.min((now-lastTime)/1000,.033);lastTime=now;const sub=2,dt=elapsed/sub;for(let s=0;s<sub;s++)step(dt,now);geo.attributes.position.needsUpdate=true;if(!(frame++%(MOBILE?3:2)))geo.computeVertexNormals();renderer.render(scene,camera)}requestAnimationFrame(animate);
+    addEventListener('resize',()=>{fitCamera();renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(pixelRatio())},{passive:true});
+  })();
+  </script>
+</body>
+</html>
