@@ -3,6 +3,10 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="format-detection" content="telephone=no" />
+  <meta name="theme-color" content="#f7f7f5" />
   <title>Verlet 热敏小票</title>
   <style>
     *{box-sizing:border-box}html,body{width:100%;height:100%;margin:0;overflow:hidden;overscroll-behavior:none;background:#f7f7f5;font-family:Inter,system-ui,sans-serif}
@@ -20,7 +24,7 @@
   <div class="hud"><h1>Soft Receipt / #0042</h1><p>一张认真报销胡说八道的小票</p><span class="badge">VERLET · FULL TOP EDGE PINNED</span></div>
   <div class="hint" id="hint">按住小票任意位置拖拽、弯折与甩动</div>
   <script type="module">
-  import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js';
+  import * as THREE from './three.module.js';
   (()=>{
     'use strict';
     const app=document.querySelector('#app'), hint=document.querySelector('#hint');
